@@ -168,6 +168,7 @@ Antes de terminar: rode o build e os testes, confira se cada requisito deste pro
 - **Rota extra `GET /creators/:id?userId=`**, para a página saber o estado do botão ao carregar.
 - **Página em HTML + JS puro**, servida pelo próprio Express. É uma tela só, e assim há menos código para revisar.
 - **Visual inspirado no site da Privacy**, sem logo nem marca.
+- **HTML + JS puro em vez de React ou Vue:** é uma tela só e não precisa de build. A API é independente do frontend, então trocar a página para Vue ou React não mexe no backend nem nos testes da API.
 
 ## O que não verifiquei
 - Concorrência real: vários processos escrevendo no mesmo SQLite, e o comportamento com PostgreSQL.

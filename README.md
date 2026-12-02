@@ -2,6 +2,18 @@
 
 API em Node.js + TypeScript (Express + SQLite via better-sqlite3) para seguir e deixar de seguir criadoras, com uma página simples servida pelo próprio Express.
 
+Feito com Claude Code em 5 prompts. Cada prompt, como conferi cada etapa, as decisões e o que não verifiquei estão em [PROMPTS.md](PROMPTS.md).
+
+## Início rápido
+
+```bash
+npm install
+cp .env.example .env
+npm run seed
+npm run dev        # abra http://localhost:3000
+npm test           # testes da API
+```
+
 ## Requisitos
 
 - **Node.js 22.12 ou mais novo** (22.12+, 24.x ou 26+). É o mínimo exigido pelo Vitest e pelo better-sqlite3; a faixa está em `engines` no `package.json`.
