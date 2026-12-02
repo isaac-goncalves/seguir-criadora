@@ -1,0 +1,110 @@
+import { beforeEach, describe, expect, it, vi } from 'vitest';
+import request from 'supertest';
+import type { Express } from 'express';
+
+let app: Express;
+
+// Banco SQLite em memória novo a cada teste: resetModules faz db.ts e app.ts
+// serem reavaliados, abrindo uma nova conexão ":memory:".
+beforeEach(async () => {
+  vi.resetModules();
+  process.env.DB_PATH = ':memory:';
+  const { db } = await import('../src/db');
+  db.prepare('INSERT INTO creators (id, name) VALUES (?, ?)').run('ana', 'Ana Souza');
+  ({ app } = await import('../src/app'));
+});
+
+const follow = (userId: unknown, creatorId = 'ana') =>
+  request(app).post(`/creators/${creatorId}/followers`).send({ userId });
+const unfollow = (userId: string, creatorId = 'ana') =>
+  request(app).delete(`/creators/${creatorId}/followers/${userId}`);
+const count = async (creatorId = 'ana') => {
+  const res = await request(app).get(`/creators/${creatorId}/followers/count`);
+  expect(res.status).toBe(200);
+  expect(res.body.creatorId).toBe(creatorId);
+  return res.body.count;
+};
+
+describe('seguir / deixar de seguir', () => {
+  it('seguir -> 201 e count 1', async () => {
+    const res = await follow('u1');
+    expect(res.status).toBe(201);
+    expect(await count()).toBe(1);
+  });
+
+  it('seguir de novo -> 200 e count continua 1', async () => {
+    expect((await follow('u1')).status).toBe(201);
+    expect((await follow('u1')).status).toBe(200);
+    expect(await count()).toBe(1);
+  });
+
+  it('deixar de seguir -> 204 e count volta a 0', async () => {
+    await follow('u1');
+    expect(await count()).toBe(1);
+    const res = await unfollow('u1');
+    expect(res.status).toBe(204);
+    expect(await count()).toBe(0);
+  });
+
+  it('deixar de seguir sem seguir -> 204', async () => {
+    const res = await unfollow('u1');
+    expect(res.status).toBe(204);
+    expect(await count()).toBe(0);
+  });
+
+  it('count de criadora sem seguidores -> 0', async () => {
+    expect(await count()).toBe(0);
+  });
+
+  it('dois usuários diferentes -> count 2', async () => {
+    expect((await follow('u1')).status).toBe(201);
+    expect((await follow('u2')).status).toBe(201);
+    expect(await count()).toBe(2);
+  });
+});
+
+describe('criadora inexistente -> 404', () => {
+  it('POST /followers', async () => {
+    const res = await follow('u1', 'nao-existe');
+    expect(res.status).toBe(404);
+    expect(res.body.error).toEqual(expect.any(String));
+  });
+
+  it('DELETE /followers/:userId', async () => {
+    const res = await unfollow('u1', 'nao-existe');
+    expect(res.status).toBe(404);
+    expect(res.body.error).toEqual(expect.any(String));
+  });
+
+  it('GET /followers/count', async () => {
+    const res = await request(app).get('/creators/nao-existe/followers/count');
+    expect(res.status).toBe(404);
+    expect(res.body.error).toEqual(expect.any(String));
+  });
+});
+
+describe('userId inválido -> 400', () => {
+  it('userId ausente', async () => {
+    const res = await request(app).post('/creators/ana/followers').send({});
+    expect(res.status).toBe(400);
+    expect(res.body.error).toEqual(expect.any(String));
+  });
+
+  it('userId vazio', async () => {
+    const res = await follow('');
+    expect(res.status).toBe(400);
+    expect(res.body.error).toEqual(expect.any(String));
+  });
+
+  it('userId número', async () => {
+    const res = await follow(123);
+    expect(res.status).toBe(400);
+    expect(res.body.error).toEqual(expect.any(String));
+  });
+
+  it('nenhum follow é gravado com userId inválido', async () => {
+    await follow('');
+    await follow(123);
+    expect(await count()).toBe(0);
+  });
+});
