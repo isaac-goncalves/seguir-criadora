@@ -10,7 +10,7 @@ export default defineConfig({
   },
   projects: [{ name: 'chromium', use: { ...devices['Desktop Chrome'] } }],
   webServer: {
-    command: 'npx tsx e2e/server.ts',
+    command: 'node --import tsx e2e/server.ts',
     url: `http://localhost:${PORT}/creators/ana`,
     env: { E2E_PORT: String(PORT) },
     reuseExistingServer: false,

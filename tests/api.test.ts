@@ -112,6 +112,29 @@ describe('GET / serve a página', () => {
   });
 });
 
+describe('erros gerais', () => {
+  it('rota desconhecida -> 404 em JSON', async () => {
+    const res = await request(app).get('/nao-existe');
+    expect(res.status).toBe(404);
+    expect(res.body.error).toEqual(expect.any(String));
+  });
+
+  it('JSON inválido -> 400', async () => {
+    const res = await request(app)
+      .post('/creators/ana/followers')
+      .set('Content-Type', 'application/json')
+      .send('{ruim');
+    expect(res.status).toBe(400);
+    expect(res.body.error).toEqual(expect.any(String));
+  });
+
+  it('body grande demais -> 413 (não 500)', async () => {
+    const res = await follow('x'.repeat(200 * 1024));
+    expect(res.status).toBe(413);
+    expect(res.body.error).toEqual(expect.any(String));
+  });
+});
+
 describe('criadora inexistente -> 404', () => {
   it('POST /followers', async () => {
     const res = await follow('u1', 'nao-existe');
@@ -147,6 +170,18 @@ describe('userId inválido -> 400', () => {
 
   it('userId número', async () => {
     const res = await follow(123);
+    expect(res.status).toBe(400);
+    expect(res.body.error).toEqual(expect.any(String));
+  });
+
+  it('userId longo demais', async () => {
+    const res = await follow('x'.repeat(201));
+    expect(res.status).toBe(400);
+    expect((await follow('x'.repeat(200))).status).toBe(201);
+  });
+
+  it('GET /creators/:id com userId repetido (array) -> 400', async () => {
+    const res = await request(app).get('/creators/ana?userId=a&userId=b');
     expect(res.status).toBe(400);
     expect(res.body.error).toEqual(expect.any(String));
   });

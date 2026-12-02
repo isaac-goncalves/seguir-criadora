@@ -10,6 +10,12 @@ const insertFollow = db.prepare(
 const deleteFollow = db.prepare('DELETE FROM follows WHERE creator_id = ? AND user_id = ?');
 const countFollows = db.prepare('SELECT COUNT(*) AS count FROM follows WHERE creator_id = ?');
 
+export const USER_ID_MAX_LENGTH = 200;
+
+function isValidUserId(value: unknown): value is string {
+  return typeof value === 'string' && value.trim() !== '' && value.length <= USER_ID_MAX_LENGTH;
+}
+
 export const app = express();
 
 app.use(express.json());
@@ -32,17 +38,20 @@ app.get('/creators/:creatorId', (req, res) => {
     return;
   }
 
+  // userId é opcional aqui; sem ele, following é false
   const userId = req.query.userId;
-  const following = typeof userId === 'string' && userId !== ''
-    ? findFollow.get(creator.id, userId) !== undefined
-    : false;
+  if (userId !== undefined && !isValidUserId(userId)) {
+    res.status(400).json({ error: `userId deve ser uma string não vazia de até ${USER_ID_MAX_LENGTH} caracteres` });
+    return;
+  }
+  const following = userId !== undefined && findFollow.get(creator.id, userId) !== undefined;
   res.json({ id: creator.id, name: creator.name, following });
 });
 
 app.post('/creators/:creatorId/followers', requireCreator, (req, res) => {
   const userId = req.body?.userId;
-  if (typeof userId !== 'string' || userId.trim() === '') {
-    res.status(400).json({ error: 'userId é obrigatório e deve ser uma string não vazia' });
+  if (!isValidUserId(userId)) {
+    res.status(400).json({ error: `userId é obrigatório e deve ser uma string não vazia de até ${USER_ID_MAX_LENGTH} caracteres` });
     return;
   }
 
@@ -65,10 +74,19 @@ app.get('/creators/:creatorId/followers/count', requireCreator, (req, res) => {
   res.json({ creatorId: req.params.creatorId, count });
 });
 
-// JSON inválido no body -> 400
+app.use((_req, res) => {
+  res.status(404).json({ error: 'Rota não encontrada' });
+});
+
 app.use((err: any, _req: Request, res: Response, _next: NextFunction) => {
   if (err?.type === 'entity.parse.failed') {
     res.status(400).json({ error: 'JSON inválido' });
+    return;
+  }
+  // demais erros do body-parser (ex.: 413 body grande demais) trazem o status certo
+  const status = err?.status ?? err?.statusCode;
+  if (typeof status === 'number' && status >= 400 && status < 500) {
+    res.status(status).json({ error: err.expose ? err.message : 'Requisição inválida' });
     return;
   }
   console.error(err);

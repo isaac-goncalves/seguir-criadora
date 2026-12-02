@@ -3,17 +3,15 @@ import fs from 'fs';
 import os from 'os';
 import path from 'path';
 
-const dbPath = path.join(os.tmpdir(), `seguir-criadora-e2e-${process.pid}.db`);
-fs.rmSync(dbPath, { force: true });
+// Caminho fixo, recriado a cada execução. No Windows o Playwright mata o processo
+// sem rodar handlers de saída, então apagar no fim não é confiável; apagar no
+// início garante banco limpo e no máximo um arquivo no tmp.
+const dbPath = path.join(os.tmpdir(), 'seguir-criadora-e2e.db');
+for (const suffix of ['', '-wal', '-shm', '-journal']) {
+  fs.rmSync(dbPath + suffix, { force: true });
+}
 process.env.DB_PATH = dbPath;
 process.env.PORT = process.env.E2E_PORT || '3123';
-
-const cleanup = () => {
-  try { fs.rmSync(dbPath, { force: true }); } catch { /* arquivo ainda aberto: o SO limpa o tmp */ }
-};
-process.on('exit', cleanup);
-process.on('SIGINT', () => process.exit(0));
-process.on('SIGTERM', () => process.exit(0));
 
 // imports dinâmicos para que db.ts leia o DB_PATH acima
 (async () => {
