@@ -1,7 +1,9 @@
+import path from 'path';
 import express, { Request, Response, NextFunction } from 'express';
 import { db } from './db';
 
-const findCreator = db.prepare('SELECT id FROM creators WHERE id = ?');
+const findCreator = db.prepare('SELECT id, name FROM creators WHERE id = ?');
+const findFollow = db.prepare('SELECT 1 FROM follows WHERE creator_id = ? AND user_id = ?');
 const insertFollow = db.prepare(
   'INSERT OR IGNORE INTO follows (creator_id, user_id, created_at) VALUES (?, ?, ?)'
 );
@@ -12,6 +14,9 @@ export const app = express();
 
 app.use(express.json());
 
+// public/ fica na raiz do projeto, tanto rodando de src/ (tsx) quanto de dist/ (node)
+app.use(express.static(path.join(__dirname, '..', 'public')));
+
 function requireCreator(req: Request, res: Response, next: NextFunction) {
   if (!findCreator.get(req.params.creatorId)) {
     res.status(404).json({ error: 'Criadora não encontrada' });
@@ -19,6 +24,20 @@ function requireCreator(req: Request, res: Response, next: NextFunction) {
   }
   next();
 }
+
+app.get('/creators/:creatorId', (req, res) => {
+  const creator = findCreator.get(req.params.creatorId) as { id: string; name: string } | undefined;
+  if (!creator) {
+    res.status(404).json({ error: 'Criadora não encontrada' });
+    return;
+  }
+
+  const userId = req.query.userId;
+  const following = typeof userId === 'string' && userId !== ''
+    ? findFollow.get(creator.id, userId) !== undefined
+    : false;
+  res.json({ id: creator.id, name: creator.name, following });
+});
 
 app.post('/creators/:creatorId/followers', requireCreator, (req, res) => {
   const userId = req.body?.userId;

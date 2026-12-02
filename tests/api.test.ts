@@ -63,6 +63,55 @@ describe('seguir / deixar de seguir', () => {
   });
 });
 
+describe('GET /creators/:creatorId', () => {
+  it('existe -> 200 com id e name', async () => {
+    const res = await request(app).get('/creators/ana');
+    expect(res.status).toBe(200);
+    expect(res.body).toEqual({ id: 'ana', name: 'Ana Souza', following: false });
+  });
+
+  it('não existe -> 404', async () => {
+    const res = await request(app).get('/creators/nao-existe?userId=u1');
+    expect(res.status).toBe(404);
+    expect(res.body.error).toEqual(expect.any(String));
+  });
+
+  it('following false quando o usuário não segue', async () => {
+    const res = await request(app).get('/creators/ana?userId=u1');
+    expect(res.status).toBe(200);
+    expect(res.body.following).toBe(false);
+  });
+
+  it('following true quando o usuário segue', async () => {
+    await follow('u1');
+    const res = await request(app).get('/creators/ana?userId=u1');
+    expect(res.status).toBe(200);
+    expect(res.body.following).toBe(true);
+  });
+
+  it('following volta a false depois de deixar de seguir', async () => {
+    await follow('u1');
+    await unfollow('u1');
+    const res = await request(app).get('/creators/ana?userId=u1');
+    expect(res.body.following).toBe(false);
+  });
+
+  it('following é por usuário', async () => {
+    await follow('u1');
+    const res = await request(app).get('/creators/ana?userId=u2');
+    expect(res.body.following).toBe(false);
+  });
+});
+
+describe('GET / serve a página', () => {
+  it('responde HTML', async () => {
+    const res = await request(app).get('/');
+    expect(res.status).toBe(200);
+    expect(res.headers['content-type']).toMatch(/text\/html/);
+    expect(res.text).toContain('followers-count');
+  });
+});
+
 describe('criadora inexistente -> 404', () => {
   it('POST /followers', async () => {
     const res = await follow('u1', 'nao-existe');
