@@ -73,10 +73,10 @@ Todas as respostas de erro têm o formato `{ "error": "mensagem" }`.
 |---|---|---|
 | `GET` | `/creators/:creatorId?userId=...` | `200 { id, name, following }` · `404` criadora inexistente · `400` userId inválido |
 | `POST` | `/creators/:creatorId/followers` | `201` passou a seguir · `200` já seguia · `400` userId inválido · `404` criadora inexistente |
-| `DELETE` | `/creators/:creatorId/followers/:userId` | `204` (mesmo se não seguia) · `404` criadora inexistente |
+| `DELETE` | `/creators/:creatorId/followers/:userId` | `204` (mesmo se não seguia) · `400` userId inválido · `404` criadora inexistente |
 | `GET` | `/creators/:creatorId/followers/count` | `200 { creatorId, count }` · `404` criadora inexistente |
 
-`userId` precisa ser uma string não vazia de até 200 caracteres.
+`userId` precisa ser uma string não vazia de até 200 caracteres, nas três rotas que o recebem. Espaços no início e no fim são removidos, então `"u1"` e `" u1 "` são o mesmo usuário.
 
 ### Exemplos com curl
 

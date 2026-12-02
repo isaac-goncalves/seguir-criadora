@@ -12,8 +12,14 @@ const countFollows = db.prepare('SELECT COUNT(*) AS count FROM follows WHERE cre
 
 export const USER_ID_MAX_LENGTH = 200;
 
-function isValidUserId(value: unknown): value is string {
-  return typeof value === 'string' && value.trim() !== '' && value.length <= USER_ID_MAX_LENGTH;
+const USER_ID_ERROR = `userId deve ser uma string não vazia de até ${USER_ID_MAX_LENGTH} caracteres`;
+
+// Normaliza (trim) e valida o userId. Todas as rotas usam esta função, para que
+// "u1" e " u1 " sejam o mesmo usuário e a PRIMARY KEY impeça o follow duplicado.
+function parseUserId(value: unknown): string | null {
+  if (typeof value !== 'string') return null;
+  const userId = value.trim();
+  return userId !== '' && userId.length <= USER_ID_MAX_LENGTH ? userId : null;
 }
 
 export const app = express();
@@ -39,19 +45,23 @@ app.get('/creators/:creatorId', (req, res) => {
   }
 
   // userId é opcional aqui; sem ele, following é false
-  const userId = req.query.userId;
-  if (userId !== undefined && !isValidUserId(userId)) {
-    res.status(400).json({ error: `userId deve ser uma string não vazia de até ${USER_ID_MAX_LENGTH} caracteres` });
+  if (req.query.userId === undefined) {
+    res.json({ id: creator.id, name: creator.name, following: false });
     return;
   }
-  const following = userId !== undefined && findFollow.get(creator.id, userId) !== undefined;
+  const userId = parseUserId(req.query.userId);
+  if (userId === null) {
+    res.status(400).json({ error: USER_ID_ERROR });
+    return;
+  }
+  const following = findFollow.get(creator.id, userId) !== undefined;
   res.json({ id: creator.id, name: creator.name, following });
 });
 
 app.post('/creators/:creatorId/followers', requireCreator, (req, res) => {
-  const userId = req.body?.userId;
-  if (!isValidUserId(userId)) {
-    res.status(400).json({ error: `userId é obrigatório e deve ser uma string não vazia de até ${USER_ID_MAX_LENGTH} caracteres` });
+  const userId = parseUserId(req.body?.userId);
+  if (userId === null) {
+    res.status(400).json({ error: `userId é obrigatório; ${USER_ID_ERROR}` });
     return;
   }
 
@@ -65,7 +75,12 @@ app.post('/creators/:creatorId/followers', requireCreator, (req, res) => {
 });
 
 app.delete('/creators/:creatorId/followers/:userId', requireCreator, (req, res) => {
-  deleteFollow.run(req.params.creatorId, req.params.userId);
+  const userId = parseUserId(req.params.userId);
+  if (userId === null) {
+    res.status(400).json({ error: USER_ID_ERROR });
+    return;
+  }
+  deleteFollow.run(req.params.creatorId, userId);
   res.status(204).end();
 });
 

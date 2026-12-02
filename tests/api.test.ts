@@ -56,6 +56,22 @@ describe('seguir / deixar de seguir', () => {
     expect(await count()).toBe(0);
   });
 
+  it('espaços em volta do userId não criam um segundo follow', async () => {
+    expect((await follow('u1')).status).toBe(201);
+    const res = await follow('  u1 ');
+    expect(res.status).toBe(200);
+    expect(res.body.userId).toBe('u1');
+    expect(await count()).toBe(1);
+  });
+
+  it('GET e DELETE também ignoram espaços em volta do userId', async () => {
+    await follow('u1');
+    const get = await request(app).get('/creators/ana?userId=%20u1%20');
+    expect(get.body.following).toBe(true);
+    expect((await unfollow('%20u1%20')).status).toBe(204);
+    expect(await count()).toBe(0);
+  });
+
   it('dois usuários diferentes -> count 2', async () => {
     expect((await follow('u1')).status).toBe(201);
     expect((await follow('u2')).status).toBe(201);
@@ -182,6 +198,18 @@ describe('userId inválido -> 400', () => {
 
   it('GET /creators/:id com userId repetido (array) -> 400', async () => {
     const res = await request(app).get('/creators/ana?userId=a&userId=b');
+    expect(res.status).toBe(400);
+    expect(res.body.error).toEqual(expect.any(String));
+  });
+
+  it('DELETE com userId longo demais -> 400', async () => {
+    const res = await unfollow('x'.repeat(201));
+    expect(res.status).toBe(400);
+    expect(res.body.error).toEqual(expect.any(String));
+  });
+
+  it('DELETE com userId só de espaços -> 400', async () => {
+    const res = await unfollow('%20%20');
     expect(res.status).toBe(400);
     expect(res.body.error).toEqual(expect.any(String));
   });
